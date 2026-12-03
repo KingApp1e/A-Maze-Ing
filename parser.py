@@ -14,7 +14,7 @@ class TheMaze(BaseModel):
     width: int = Field(gt=0)
     height: int = Field(gt=0)
     entry: tuple[int, int]
-    outry: tuple[int, int]
+    outry: tuple[int, int] = Field(validation_alias="exit")
     output_file: Path
     perfect: bool
 
@@ -23,7 +23,7 @@ class TheMaze(BaseModel):
     @classmethod
     def parse_tuples(cls, value: object) -> object:
         if isinstance(value, str):
-            split = value.split(",")
+            split: list[str] = value.split(",")
             if len(split) != 2:
                 raise ValueError("Coordinates must be in 'x,y' form")
             return (split[0].strip(), split[1].strip())
@@ -37,7 +37,7 @@ class TheMaze(BaseModel):
         for point, (x, y) in [("ENTRY", self.entry), ("EXIT", self.outry)]:
             if not (0 <= x < self.width and 0 <= y < self.height):
                 raise ValueError(
-                    f("{point} ({x},{y}) is out of bounds, buddy!")
+                    (f"{point} ({x},{y}) is out of bounds, buddy!")
                 )
 
         return self
@@ -55,30 +55,37 @@ def parse(filepath: Path) -> TheMaze:
                 continue
             if "=" not in line:
                 raise ValueError(f"Line {line_num}: misses the '='!")
-
-            key, value = line.split("=")
-            config[key.lower()] = value
+            key, value = line.split("=", maxsplit=1)
+            config[key.strip().lower()] = value.strip()
 
     return TheMaze(**config)
 
 
-def main() -> int:
-    if len(sys.argv) == 2:
-        filepath = Path(sys.argv[1])
+def main() -> None:
+    if len(sys.argv) != 2:
+        print("You have to provide a file!")
+        return
 
-        try:
+    filepath = Path(sys.argv[1])
+
+    try:
             maze_data = parse(filepath)
-        except (OSError, UnicodeDecodeError, ValueError, ValidationError) as e:
-            print (f"Error: {e}", file=sys.stderr)
-            return 1
+    except ValidationError as e:
+        for err in e.errors():
+            msg = err["msg"].removeprefix("Value error, ")
+            if err["loc"]:
+                field = str(err["loc"][0]).upper()
+                print(f"Error [{field}]: {msg}")
+            else:
+                print(f"Error: {msg}")
+        return
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        print(f"Error: {e}")
+        return
 
-    else:
-        print("You have to provide a file!", file=sys.stderr)
-        return 1
-
-    print(config)
-    return 0
+    print(maze_data)
+    return
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

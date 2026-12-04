@@ -1,30 +1,33 @@
 
+VENV = .venv
 PYTHON = ./.venv/bin/python3
 PIP = ./.venv/bin/pip
+CONFIG = config.txt
 
-.venv/bin/activate: "pydantic>=2.0"
+.venv/bin/activate:
 	python3 -m venv .venv
-	$(PIP) install -r "pydantic>=2.0"
+	$(PIP) install "pydantic>=2.0"
 
-.venv: .venv/bin/activate
-
-install: .venv
-
+install:
+	pyhton3 -m venv $(VENV)
+	$(PYTHON) -m pip install --upgrade pip falke8 mypy
 
 run: install
-	$(PYTHON) a_maze_ing.py config.txt
+	$(PYTHON) a_maze_ing.py $(CONFIG)
 	
 debug:
+	$(PYTHON) -m pdb a_maze_ing.py $(CONFIG)
 
 clean:
 	rm -rf __pycache__
 	rm -rf .mypy_cache
 
 lint:
-	flake8 .
-	mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
+	$(PYTHON) -m flake8 . --exclude=.venv
+	$(PYTHON) -m mypy . --exclude=.venv --warn-return-any --warn-unused-ignores
+			--ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
 lint-strict: lint
-	mypy . --strict
+	$(PYTHON) python3 -m mypy . --exculde=.venv --strict
 
 .PHONY: install run debug clean lint lint-strict

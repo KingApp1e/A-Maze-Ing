@@ -10,6 +10,7 @@ from pydantic import (
     model_validator,
 )
 
+
 class TheMaze(BaseModel):
     width: int = Field(gt=0)
     height: int = Field(gt=0)
@@ -17,7 +18,7 @@ class TheMaze(BaseModel):
     outry: tuple[int, int] = Field(validation_alias="exit")
     output_file: Path
     perfect: bool
-
+    seed: int | None = None
 
     @field_validator("entry", "outry", mode="before")
     @classmethod
@@ -56,9 +57,13 @@ def parse(filepath: Path) -> TheMaze:
             if "=" not in line:
                 raise ValueError(f"Line {line_num}: misses the '='!")
             key, value = line.split("=", maxsplit=1)
+            if not key.strip() or not value.strip():
+                raise ValueError(f"Line {line_num}: key or value is empty!")
+            if key.strip().lower() in config:
+                raise ValueError(f"{key} has been provided twice!")
             config[key.strip().lower()] = value.strip()
 
-    return TheMaze(**config)
+    return TheMaze.model_validate(config)
 
 
 def main() -> None:
@@ -69,7 +74,7 @@ def main() -> None:
     filepath = Path(sys.argv[1])
 
     try:
-            maze_data = parse(filepath)
+        maze_data = parse(filepath)
     except ValidationError as e:
         for err in e.errors():
             msg = err["msg"].removeprefix("Value error, ")

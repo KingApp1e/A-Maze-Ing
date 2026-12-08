@@ -11,7 +11,7 @@ from pydantic import (
 )
 
 
-class TheMaze(BaseModel):
+class ConfigData(BaseModel):
     width: int = Field(gt=0)
     height: int = Field(gt=0)
     entry: tuple[int, int]
@@ -40,33 +40,33 @@ class TheMaze(BaseModel):
                 raise ValueError(
                     (f"{point} ({x},{y}) is out of bounds, buddy!")
                 )
+        # TODO: 42 logo checker for entry, outry
 
         return self
 
+    def get_config(filepath: Path) -> dict[str, str]:
+        if not filepath.is_file():
+            raise FileNotFoundError(f"{filepath} is no file.")
 
-def parse(filepath: Path) -> TheMaze:
-    if not filepath.is_file():
-        raise FileNotFoundError(f"{filepath} is no file.")
+        config: dict[str, str] = {}
+        with filepath.open(mode="r", encoding="utf-8") as file:
+            for line_num, raw_line in enumerate(file, start=1):
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if "=" not in line:
+                    raise ValueError(f"Line {line_num}: misses the '='!")
+                key, value = line.split("=", maxsplit=1)
+                if not key.strip() or not value.strip():
+                    raise ValueError(f"Line {line_num}: key or value is empty!")
+                if key.strip().lower() in config:
+                    raise ValueError(f"{key} has been provided twice!")
+                config[key.strip().lower()] = value.strip()
 
-    config: dict[str, str] = {}
-    with filepath.open(mode="r", encoding="utf-8") as file:
-        for line_num, raw_line in enumerate(file, start=1):
-            line = raw_line.strip()
-            if not line or line.startswith("#"):
-                continue
-            if "=" not in line:
-                raise ValueError(f"Line {line_num}: misses the '='!")
-            key, value = line.split("=", maxsplit=1)
-            if not key.strip() or not value.strip():
-                raise ValueError(f"Line {line_num}: key or value is empty!")
-            if key.strip().lower() in config:
-                raise ValueError(f"{key} has been provided twice!")
-            config[key.strip().lower()] = value.strip()
-
-    return TheMaze.model_validate(config)
+        return config
 
 
-def main() -> None:
+def parser() -> None:
     if len(sys.argv) != 2:
         print("You have to provide a file!")
         return
@@ -74,7 +74,7 @@ def main() -> None:
     filepath = Path(sys.argv[1])
 
     try:
-        maze_data = parse(filepath)
+        maze_data = ConfigData.model_validate(ConfigData.get_config(filepath))
     except ValidationError as e:
         for err in e.errors():
             msg = err["msg"].removeprefix("Value error, ")
@@ -93,4 +93,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser()

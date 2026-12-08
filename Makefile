@@ -1,5 +1,5 @@
 
-AMAZING = parser.py
+AMAZING = a-maze-ing.py
 VENV = .venv
 PYTHON = ./.venv/bin/python3
 PIP = ./.venv/bin/pip

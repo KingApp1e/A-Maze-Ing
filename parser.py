@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Self
+from typing_extensions import Self
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -7,9 +7,11 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from validator import validate_parameters
 
 
-class ConfigData(BaseModel):
+class MazeConfig(BaseModel):
+    """Load, validate, and store maze configuration parameters."""
     model_config = ConfigDict(
         extra="forbid",
         frozen=True,
@@ -35,34 +37,19 @@ class ConfigData(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def _validate_coordinates(self) -> Self:
-        """Validate the entry and exit coordinates of the maze."""
-        if self.entry == self.exit:
-            raise ValueError("Entry and Exit mustn't overlap!")
-
-        for point, (x, y) in [("ENTRY", self.entry), ("EXIT", self.exit)]:
-            if not (0 <= x < self.width and 0 <= y < self.height):
-                raise ValueError(
-                    f"{point} ({x},{y}) is out of bounds!"
-                )
-        return self
-
-    @model_validator(mode="after")
-    def _validate_size(self) -> Self:
-        """Ensure the dimensions support the requested maze mode."""
-        if self.width * self.height < 2:
-            raise ValueError("Maze must contain at least two cells!")
-
-        if not self.perfect:
-            max_cycles = (self.width - 1) * (self.height - 1)
-            if max_cycles < 2:
-                raise ValueError(
-                    "Maze is too small for non-perfect generation!"
-                )
+    def _validate_parameters(self) -> Self:
+        """Apply shared maze parameter validation."""
+        validate_parameters(
+            self.width,
+            self.height,
+            self.entry,
+            self.exit,
+            self.perfect,
+        )
         return self
 
     @staticmethod
-    def get_config(filepath: Path) -> dict[str, str]:
+    def _get_config(filepath: Path) -> dict[str, str]:
         """Parse a configuration file into a dictionary."""
         config: dict[str, str] = {}
 
@@ -89,6 +76,6 @@ class ConfigData(BaseModel):
         return config
 
     @classmethod
-    def from_file(cls, filepath: Path) -> Self:
+    def parse_from_file(cls, filepath: Path) -> Self:
         """Load and validate a configuration file."""
-        return cls.model_validate(cls.get_config(filepath))
+        return cls.model_validate(cls._get_config(filepath))

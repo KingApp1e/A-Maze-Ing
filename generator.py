@@ -1,36 +1,12 @@
 import random
 import warnings
-from dataclasses import dataclass
-from typing import TypeAlias
-
-
-class MazeSizeError(Exception):
-    """Raised when a valid maze cannot be generated."""
-
-
-class LogoSizeWarning(UserWarning):
-    """Indicate insufficient space for the 42 logo."""
-
-
-@dataclass
-class Cell:
-    """Represent a single maze cell."""
-    walls: int = 0b1111
-    is_logo: bool = False
-
-
-Grid: TypeAlias = tuple[tuple[Cell, ...], ...]
-
-LOGO: tuple[str, ...] = (
-    "o   ooo",
-    "o     o",
-    "ooo ooo",
-    "  o o  ",
-    "  o ooo"
-)
+from datatypes import Cell, Grid, LOGO
+from validator import validate_parameters
+from exceptions import LogoSizeWarning
 
 
 class MazeGenerator:
+    """Generate and manage rectangular mazes."""
     def __init__(
         self,
         width: int,
@@ -39,7 +15,9 @@ class MazeGenerator:
         exit: tuple[int, int],
         perfect: bool = False,
         seed: int | None = None
-    ):
+    ) -> None:
+        """Initialize maze parameters, random state, and grid."""
+        validate_parameters(width, height, entry, exit, perfect)
         self._width = width
         self._height = height
         self._entry = entry
@@ -48,8 +26,16 @@ class MazeGenerator:
         self._rng = random.Random(seed)
         self._grid: Grid = self._create_grid()
 
+# TODO: def generate(self) -> bool:
+
+    def get_grid(self) -> Grid:
+        """Return the current maze grid."""
+        return self._grid
+
+# TODO: def get_path()
+
     def _create_grid(self) -> Grid:
-        """Initialize a grid of fully closed cells."""
+        """Initialize a fully closed grid with reserved logo cells."""
         logo_coords = self._get_logo_coords()
 
         return tuple(
@@ -71,14 +57,35 @@ class MazeGenerator:
                 LogoSizeWarning
             )
             return set()
-
         x_off = (self._width - logo_width) // 2
         y_off = (self._height - logo_height) // 2
-        return {
+        logo_coords = {
             (x + x_off, y + y_off)
             for y, row in enumerate(LOGO)
             for x, char in enumerate(row)
             if char == "o"
         }
+        self._validate_logo_coords(logo_coords)
+        return logo_coords
 
-    # TODO: def generate(daMaze: Maze) -> bool:
+    def _validate_logo_coords(
+            self, logo_coords: set[tuple[int, int]]
+    ) -> None:
+        """Ensure the logo does not obstruct required maze cells."""
+        protected_coords = {
+            "ENTRY": self._entry,
+            "EXIT": self._exit,
+        }
+        if not self._perfect:
+            protected_coords.update({
+                "TOP LEFT CORNER": (0, 0),
+                "TOP RIGHT CORNER": (self._width - 1, 0),
+                "BOTTOM LEFT CORNER": (0, self._height - 1),
+                "BOTTOM RIGHT CORNER": (
+                    self._width - 1, self._height - 1
+                ),
+                "CENTRE": (self._width // 2, self._height // 2),
+            })
+        for name, coord in protected_coords.items():
+            if coord in logo_coords:
+                raise ValueError(f"{name} {coord} overlaps the 42 logo!")

@@ -1,5 +1,4 @@
-
-AMAZING = a-maze-ing.py
+AMAZING = a_maze_ing.py
 VENV = .venv
 PYTHON = ./.venv/bin/python3
 PIP = ./.venv/bin/pip
@@ -22,13 +21,15 @@ debug: install
 clean:
 	rm -rf __pycache__
 	rm -rf .mypy_cache
+	rm -rf .venv
 
-lint:
+lint: install
 	@$(PYTHON) -m flake8 . --exclude=.venv
 	@$(PYTHON) -m mypy . --exclude=.venv --warn-return-any --warn-unused-ignores\
 			--ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
-lint-strict: lint
+lint-strict: install
+	@$(PYTHON) -m flake8 . --exclude=.venv
 	@$(PYTHON) -m mypy . --exclude=.venv --strict
 
 .PHONY: install run debug clean lint lint-strict

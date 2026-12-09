@@ -10,14 +10,6 @@ class Wall(IntFlag):
     WEST = 8
 
 
-WALL_CHARS: tuple[str, ...] = (
-        " ", "╵", "╶", "└",
-        "╷", "│", "┌", "├",
-        "╴", "┘", "─", "┴",
-        "┐", "┤", "┬", "┼",
-    )
-
-
 @dataclass
 class Cell:
     walls: int = 0b1111
@@ -61,11 +53,20 @@ def renderer() -> None:
                 canvas[cy + 1][cx + 1] = "─"
                 canvas[cy + 1][cx - 1] = "─"
             if cell.walls & Wall.WEST:
-                canvas[cy][cx - 2] = "|"
+                canvas[cy][cx - 2] = "│"
             if cell.walls & Wall.EAST:
-                canvas[cy][cx + 2] = "|"
+                canvas[cy][cx + 2] = "│"
             if cell.is_logo:
                 canvas[cy][cx] = "█"
+                canvas[cy][cx + 1] = "█"
+                canvas[cy][cx - 1] = "█"
+
+    WALL_CHARS: tuple[str, ...] = (
+            " ", "╵", "╶", "└",
+            "╷", "│", "┌", "├",
+            "╴", "┘", "─", "┴",
+            "┐", "┤", "┬", "┼",
+        )
 
     for y in range(0, render_h, 2):
         for x in range(0, render_w, 4):
@@ -78,7 +79,16 @@ def renderer() -> None:
                 mask |= Wall.SOUTH
             if x > 0 and canvas[y][x - 1] != " ":
                 mask |= Wall.WEST
-            canvas[y][x] = WALL_CHARS[mask]
+            if (y, x) == (0, 0):
+                canvas[y][x] = "╭"
+            elif (y, x) == (0, render_w - 1):
+                canvas[y][x] = "╮"
+            elif (y, x) == (render_h - 1, 0):
+                canvas[y][x] = "╰"
+            elif (y, x) == (render_h - 1, render_w - 1):
+                canvas[y][x] = "╯"
+            else:
+                canvas[y][x] = WALL_CHARS[mask]
 
     for line in canvas:
         print("".join(line))

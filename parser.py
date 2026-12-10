@@ -1,5 +1,3 @@
-from pathlib import Path
-from typing_extensions import Self
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -7,28 +5,38 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pathlib import Path
+from typing_extensions import Self
+from datatypes import Coord
 from validator import validate_parameters
 
 
 class MazeConfig(BaseModel):
     """Load, validate, and store maze configuration parameters."""
+
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    entry: Coord
+    exit: Coord
+    output_file: Path
+    perfect: bool
+    seed: int | None = None
     model_config = ConfigDict(
         extra="forbid",
         frozen=True,
     )
 
-    width: int = Field(gt=0)
-    height: int = Field(gt=0)
-    entry: tuple[int, int]
-    exit: tuple[int, int]
-    output_file: Path
-    perfect: bool
-    seed: int | None = None
+    @classmethod
+    def parse_from_file(cls, filepath: Path) -> Self:
+        """Load and validate a configuration file."""
+
+        return cls.model_validate(cls._get_config(filepath))
 
     @field_validator("entry", "exit", mode="before")
     @classmethod
     def _parse_tuples(cls, value: object) -> object:
         """Convert comma-separated coordinate strings into tuples."""
+
         if isinstance(value, str):
             parts: list[str] = value.split(",")
             if len(parts) != 2:
@@ -38,7 +46,8 @@ class MazeConfig(BaseModel):
 
     @model_validator(mode="after")
     def _validate_parameters(self) -> Self:
-        """Apply shared maze parameter validation."""
+        """Apply maze parameter validation."""
+
         validate_parameters(
             self.width,
             self.height,
@@ -51,6 +60,7 @@ class MazeConfig(BaseModel):
     @staticmethod
     def _get_config(filepath: Path) -> dict[str, str]:
         """Parse a configuration file into a dictionary."""
+
         config: dict[str, str] = {}
 
         with filepath.open(mode="r", encoding="utf-8") as file:
@@ -74,8 +84,3 @@ class MazeConfig(BaseModel):
                     )
                 config[key] = value
         return config
-
-    @classmethod
-    def parse_from_file(cls, filepath: Path) -> Self:
-        """Load and validate a configuration file."""
-        return cls.model_validate(cls._get_config(filepath))

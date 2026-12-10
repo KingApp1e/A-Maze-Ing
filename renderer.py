@@ -1,74 +1,106 @@
 from collections.abc import Mapping, Sequence
 from datatypes import (
-    Grid, Wall, Coord, GRID_CHARS, CELL_CHARS
+    GridSnapshot,
+    Wall,
+    Coord,
+    GRID_CHARS,
+    CELL_CHARS,
+    COLOR_SETS,
 )
 
 
 class MazeRenderer:
-    """bla"""
+    """Render mazes using Unicode box-drawing characters."""
+
     def __init__(
         self,
-        grid: Grid,
-        entry: Coord,
-        exit: Coord,
         cell_chars: Mapping[str, str] = CELL_CHARS,
     ) -> None:
-        """bla"""
+        """Initialize the maze rendering settings."""
+
+        self._chars = cell_chars
+        self._color_index = 0
+        self._colors = COLOR_SETS[self._color_index]
+
+    def next_color(self) -> None:
+        """Advance to the next color-scheme"""
+
+        self._color_index = (self._color_index + 1) % len(COLOR_SETS)
+        self._colors = COLOR_SETS[self._color_index]
+
+    def render(
+        self,
+        grid: GridSnapshot,
+        entry: Coord,
+        exit: Coord,
+        path: Sequence[Coord] | None = None,
+    ) -> None:
+        """Render the maze with an optional solution path."""
+
         self._grid = grid
         self._entry = entry
         self._exit = exit
-        self._chars = cell_chars
         self._height = len(grid)
         self._width = len(grid[0])
         self._render_h = 2 * self._height + 1
         self._render_w = 4 * self._width + 1
-
-    def render(self, path: Sequence[Coord] | None = None) -> None:
-        """"""
         canvas: list[list[str]] = [
             [" " for _ in range(self._render_w)]
             for _ in range(self._render_h)
         ]
+
         self._set_walls(canvas)
         self._set_path(canvas, path)
-        self._set_corners(canvas)
+        self._set_junctions(canvas)
         print("\n".join("".join(row) for row in canvas))
 
     def _set_walls(self, canvas: list[list[str]]) -> None:
-        """"""
+        """Stamp straight walls and 42 logo blocks onto the canvas."""
+
+        h_wall = self._paint(GRID_CHARS[10], "wall")
+        v_wall = self._paint(GRID_CHARS[5], "wall")
+        logo = self._paint(self._chars["logo"], "logo")
+
         for y, row in enumerate(self._grid):
             for x, cell in enumerate(row):
                 cy, cx = 2 * y + 1, 4 * x + 2
                 if cell.walls & Wall.NORTH:
                     for dx in (-1, 0, 1):
-                        canvas[cy - 1][cx + dx] = GRID_CHARS[10]
+                        canvas[cy - 1][cx + dx] = h_wall
                 if cell.walls & Wall.SOUTH:
                     for dx in (-1, 0, 1):
-                        canvas[cy + 1][cx + dx] = GRID_CHARS[10]
+                        canvas[cy + 1][cx + dx] = h_wall
                 if cell.walls & Wall.WEST:
-                    canvas[cy][cx - 2] = GRID_CHARS[5]
+                    canvas[cy][cx - 2] = v_wall
                 if cell.walls & Wall.EAST:
-                    canvas[cy][cx + 2] = GRID_CHARS[5]
+                    canvas[cy][cx + 2] = v_wall
                 if cell.is_logo:
                     for dx in (-1, 0, 1):
-                        canvas[cy][cx + dx] = CELL_CHARS["logo"]
+                        canvas[cy][cx + dx] = logo
 
     def _set_path(
             self,
             canvas: list[list[str]],
-            path: Sequence[Coord] | None
+            path: Sequence[Coord] | None,
     ) -> None:
-        """"""
-        if path:
-            for px, py in path:
-                canvas[2 * py + 1][4 * px + 2] = self._chars["path"]
-        entry_x, entry_y = self._entry
-        canvas[2 * entry_y + 1][4 * entry_x + 2] = CELL_CHARS["entry"]
-        exit_x, exit_y = self._exit
-        canvas[2 * exit_y + 1][4 * exit_x + 2] = CELL_CHARS["exit"]
+        """Stamp path markers, entry, and exit onto the canvas."""
 
-    def _set_corners(self, canvas: list[list[str]]) -> None:
-        """"""
+        if path:
+            path_char = self._paint(self._chars["path"], "path")
+            for px, py in path:
+                canvas[2 * py + 1][4 * px + 2] = path_char
+        entry_x, entry_y = self._entry
+        canvas[2 * entry_y + 1][4 * entry_x + 2] = self._paint(
+            self._chars["entry"], "entry"
+        )
+        exit_x, exit_y = self._exit
+        canvas[2 * exit_y + 1][4 * exit_x + 2] = self._paint(
+            self._chars["exit"], "exit"
+        )
+
+    def _set_junctions(self, canvas: list[list[str]]) -> None:
+        """Resolve wall intersections and rounded outer corners."""
+
         rounded: dict[Coord, str] = {
             (0, 0): "╭",
             (0, self._render_w - 1): "╮",
@@ -78,7 +110,7 @@ class MazeRenderer:
         for y in range(0, self._render_h, 2):
             for x in range(0, self._render_w, 4):
                 if (y, x) in rounded:
-                    canvas[y][x] = rounded[(y, x)]
+                    canvas[y][x] = self._paint(rounded[(y, x)], "wall")
                     continue
                 mask = 0
                 if y > 0 and canvas[y - 1][x] != " ":
@@ -89,4 +121,12 @@ class MazeRenderer:
                     mask |= Wall.SOUTH
                 if x > 0 and canvas[y][x - 1] != " ":
                     mask |= Wall.WEST
-                canvas[y][x] = GRID_CHARS[mask]
+                canvas[y][x] = self._paint(GRID_CHARS[mask], "wall")
+
+    def _paint(self, char: str, role: str) -> str:
+        """Wrap a character in the ANSI color code for its role."""
+
+        color = self._colors[role]
+        if not color or char == " ":
+            return char
+        return f"{color}{char}\033[0m"

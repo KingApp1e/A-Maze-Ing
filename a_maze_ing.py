@@ -1,5 +1,7 @@
 import sys
 import warnings
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from pydantic import ValidationError
 from exceptions import MazeGenerationError
@@ -18,7 +20,7 @@ def main() -> int:
     filepath = Path(sys.argv[1])
     show_path = False
     warnings.formatwarning = format_warning
-    print("\033[?1049h", end="", flush=True)
+    session_warnings: list[warnings.WarningMessage] = []
     try:
         config = MazeConfig.parse_from_file(filepath)
         maze = MazeGenerator(
@@ -30,34 +32,36 @@ def main() -> int:
                 seed=config.seed,
             )
         maze.generate()
-        while True:
-
-            # MazeExporter.export(maze.get_path())
-            clear_screen()
-            MazeRenderer().render(
-                grid=maze.get_grid(),
-                entry=config.entry,
-                exit=config.exit,
-                path=maze.get_path() if show_path else None,
-            )
-            print(
-                "\n1. Regenerate\t\t"
-                "2. Change color\t\t"
-                "3. Toggle path\t\t"
-                "4. Quit\n"
-            )
-            try:
-                choice = input("Select option: ").strip()
-            except (EOFError, KeyboardInterrupt):
-                break
-            if choice == "1":
-                maze.generate()
-            elif choice == "2":
-                MazeRenderer().next_color()
-            elif choice == "3":
-                show_path = not show_path
-            elif choice == "4":
-                break
+        # TODO: MazeExporter.export()
+        renderer = MazeRenderer()
+        with warnings.catch_warnings(record=True) as session_warnings:
+            with alternate_screen():
+                while True:
+                    clear_screen()
+                    renderer.render(
+                        grid=maze.get_grid(),
+                        entry=config.entry,
+                        exit=config.exit,
+                        path=maze.get_path() if show_path else None,
+                    )
+                    print(
+                        "\n1. Regenerate\t\t"
+                        "2. Change color\t\t"
+                        "3. Toggle path\t\t"
+                        "4. Quit\n"
+                    )
+                    try:
+                        choice = input("Select option: ").strip()
+                    except EOFError:
+                        break
+                    if choice == "1":
+                        maze.generate()
+                    elif choice == "2":
+                        renderer.next_color()
+                    elif choice == "3":
+                        show_path = not show_path
+                    elif choice == "4":
+                        break
 
     except ValidationError as e:
         for err in e.errors():
@@ -78,8 +82,13 @@ def main() -> int:
         print(f"Error: {e}", file=sys.stderr)
         return 1
 
+    except KeyboardInterrupt:
+        print("\nInterrupted by user.", file=sys.stderr)
+        return 130
+
     finally:
-        print("\033[?1049l", end="", flush=True)
+        for warning in session_warnings:
+            print(f"Warning: {warning.message}", file=sys.stderr)
 
     return 0
 
@@ -96,10 +105,25 @@ def format_warning(
     return f"Warning: {message}\n"
 
 
-def clear_screen() -> None:
-    """Clear the terminal screen and reset the cursor position."""
+@contextmanager
+def alternate_screen() -> Generator[None, None, None]:
+    """Preserve and restore the original terminal screen."""
+    if not sys.stdout.isatty():
+        yield
+        return
 
-    print("\033[2J\033[H", end="", flush=True)
+    try:
+        print("\033[?1049h", end="", flush=True)
+        yield
+    finally:
+        print("\033[?1049l", end="", flush=True)
+
+
+def clear_screen() -> None:
+    """Clear the current terminal screen when stdout is a TTY."""
+
+    if sys.stdout.isatty():
+        print("\033[2J\033[H", end="", flush=True)
 
 
 if __name__ == "__main__":

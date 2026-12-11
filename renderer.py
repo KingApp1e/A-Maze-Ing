@@ -1,19 +1,62 @@
 import sys
-from collections.abc import Mapping, Sequence
-from itertools import groupby
-from typing import TypeAlias
+from itertools import groupby, pairwise
+from collections.abc import Mapping
+from typing import TypeAlias, Final
 from datatypes import (
     GridSnapshot,
     Wall,
     Coord,
-    GRID_CHARS,
-    CELL_CHARS,
-    COLOR_SETS,
 )
 
-
 StyledChar: TypeAlias = tuple[str, str]
+
 Canvas: TypeAlias = list[list[StyledChar]]
+
+_GRID_CHARS: Final[tuple[str, ...]] = (
+    " ", "╵", "╶", "└",
+    "╷", "│", "┌", "├",
+    "╴", "┘", "─", "┴",
+    "┐", "┤", "┬", "┼",
+)
+
+_CELL_CHARS: Final[dict[str, str]] = {
+    "entry": "●",
+    "exit": "○",
+    "logo": "╱",
+}
+
+_PATH_CHARS: Final[dict[int, str]] = {
+    Wall.NORTH | Wall.SOUTH: "│",
+    Wall.EAST | Wall.WEST: "─",
+    Wall.SOUTH | Wall.EAST: "╭",
+    Wall.SOUTH | Wall.WEST: "╮",
+    Wall.NORTH | Wall.EAST: "╰",
+    Wall.NORTH | Wall.WEST: "╯",
+}
+
+_COLOR_SETS: Final[tuple[dict[str, str], ...]] = (
+    {
+        "wall": "\033[33m",
+        "entry": "\033[95m",
+        "exit": "\033[91m",
+        "logo": "\033[93m",
+        "path": "\033[36m",
+    },
+    {
+        "wall": "\033[36m",
+        "entry": "\033[92m",
+        "exit": "\033[91m",
+        "logo": "\033[94m",
+        "path": "\033[93m",
+    },
+    {
+        "wall": "",
+        "entry": "",
+        "exit": "",
+        "logo": "",
+        "path": "",
+    },
+)
 
 
 class MazeRenderer:
@@ -21,26 +64,26 @@ class MazeRenderer:
 
     def __init__(
         self,
-        cell_chars: Mapping[str, str] = CELL_CHARS,
+        cell_chars: Mapping[str, str] = _CELL_CHARS,
     ) -> None:
         """Initialize the maze rendering settings."""
 
         self._chars = cell_chars
         self._color_index = 0
-        self._colors = COLOR_SETS[self._color_index]
+        self._colors = _COLOR_SETS[self._color_index]
 
     def next_color(self) -> None:
         """Advance to the next color scheme."""
 
-        self._color_index = (self._color_index + 1) % len(COLOR_SETS)
-        self._colors = COLOR_SETS[self._color_index]
+        self._color_index = (self._color_index + 1) % len(_COLOR_SETS)
+        self._colors = _COLOR_SETS[self._color_index]
 
     def render(
         self,
         grid: GridSnapshot,
         entry: Coord,
         exit: Coord,
-        path: Sequence[Coord] | None = None,
+        path: tuple[Coord] | None = None,
     ) -> None:
         """Render the maze with an optional solution path."""
 
@@ -65,9 +108,11 @@ class MazeRenderer:
     def _set_walls(self, canvas: Canvas) -> None:
         """Stamp straight walls and 42 logo blocks onto the canvas."""
 
-        h_wall = self._style_char(GRID_CHARS[10], "wall")
-        v_wall = self._style_char(GRID_CHARS[5], "wall")
-        logo = self._style_char(self._chars["logo"], "logo")
+        h_wall = self._style_char(_GRID_CHARS[10], "wall")
+        v_wall = self._style_char(_GRID_CHARS[5], "wall")
+        logo_left, logo_mid, logo_right = (
+            self._style_char(ch, "logo") for ch in self._chars["logo"]
+        )
 
         for y, row in enumerate(self._grid):
             for x, cell in enumerate(row):
@@ -83,28 +128,9 @@ class MazeRenderer:
                 if cell.walls & Wall.EAST:
                     canvas[cy][cx + 2] = v_wall
                 if cell.is_logo:
-                    for dx in (-1, 0, 1):
-                        canvas[cy][cx + dx] = logo
-
-    def _set_path(
-        self,
-        canvas: Canvas,
-        path: Sequence[Coord] | None,
-    ) -> None:
-        """Stamp path markers, entry, and exit onto the canvas."""
-
-        if path:
-            path_char = self._style_char(self._chars["path"], "path")
-            for px, py in path:
-                canvas[2 * py + 1][4 * px + 2] = path_char
-        entry_x, entry_y = self._entry
-        canvas[2 * entry_y + 1][4 * entry_x + 2] = self._style_char(
-            self._chars["entry"], "entry"
-        )
-        exit_x, exit_y = self._exit
-        canvas[2 * exit_y + 1][4 * exit_x + 2] = self._style_char(
-            self._chars["exit"], "exit"
-        )
+                    canvas[cy][cx - 1] = logo_left
+                    canvas[cy][cx] = logo_mid
+                    canvas[cy][cx + 1] = logo_right
 
     def _set_junctions(self, canvas: Canvas) -> None:
         """Resolve wall intersections and rounded outer corners."""
@@ -131,7 +157,61 @@ class MazeRenderer:
                     mask |= Wall.SOUTH
                 if x > 0 and canvas[y][x - 1][0] != " ":
                     mask |= Wall.WEST
-                canvas[y][x] = self._style_char(GRID_CHARS[mask], "wall")
+                canvas[y][x] = self._style_char(_GRID_CHARS[mask], "wall")
+
+    def _set_path(
+        self,
+        canvas: Canvas,
+        path: tuple[Coord] | None,
+    ) -> None:
+        """Stamp a continous solution path, entry, and exit onto the canvas."""
+
+        if path:
+            h_path = self._style_char(
+                _PATH_CHARS[Wall.EAST | Wall.WEST], "path"
+            )
+            v_path = self._style_char(
+                _PATH_CHARS[Wall.NORTH | Wall.SOUTH], "path"
+            )
+
+            for (x1, y1), (x2, y2) in pairwise(path):
+                cy, cx = 2 * y1 + 1, 4 * x1 + 2
+                if x2 - x1 == 1:
+                    for step in (1, 2, 3):
+                        canvas[cy][cx + step] = h_path
+                elif x2 - x1 == -1:
+                    for step in (1, 2, 3):
+                        canvas[cy][cx - step] = h_path
+                elif y2 - y1 == 1:
+                    canvas[cy + 1][cx] = v_path
+                elif y2 - y1 == -1:
+                    canvas[cy - 1][cx] = v_path
+
+            for x1, y1 in path:
+                cy, cx = 2 * y1 + 1, 4 * x1 + 2
+                mask = 0
+                if canvas[cy - 1][cx] == v_path:
+                    mask |= Wall.NORTH
+                if canvas[cy][cx + 1] == h_path:
+                    mask |= Wall.EAST
+                if canvas[cy + 1][cx] == v_path:
+                    mask |= Wall.SOUTH
+                if canvas[cy][cx - 1] == h_path:
+                    mask |= Wall.WEST
+                if mask in _PATH_CHARS:
+                    canvas[cy][cx] = self._style_char(
+                        _PATH_CHARS[mask],
+                        "path",
+                    )
+
+        entry_x, entry_y = self._entry
+        canvas[2 * entry_y + 1][4 * entry_x + 2] = self._style_char(
+            self._chars["entry"], "entry"
+        )
+        exit_x, exit_y = self._exit
+        canvas[2 * exit_y + 1][4 * exit_x + 2] = self._style_char(
+            self._chars["exit"], "exit"
+        )
 
     def _style_char(self, char: str, role: str) -> StyledChar:
         """Associate a character with its ANSI color code."""

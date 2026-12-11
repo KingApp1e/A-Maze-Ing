@@ -8,6 +8,7 @@ from exceptions import MazeGenerationError
 from parser import MazeConfig
 from generator import MazeGenerator
 from renderer import MazeRenderer
+from exporter import export_maze
 
 
 def main() -> int:
@@ -32,7 +33,13 @@ def main() -> int:
                 seed=config.seed,
             )
         maze.generate()
-        # TODO: MazeExporter.export()
+        # export_maze(
+        #    filepath="maze.txt",
+        #    grid=maze.get_grid(),
+        #    entry=maze._entry,
+        #    exit=maze._exit
+        #    path=maze.get_path(),
+        # )
         renderer = MazeRenderer()
         with warnings.catch_warnings(record=True) as session_warnings:
             with alternate_screen():

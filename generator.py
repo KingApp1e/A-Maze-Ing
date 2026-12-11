@@ -1,7 +1,7 @@
 import random
 import warnings
 from collections import deque
-from validator import validate_parameters, validate_maze
+from validator import validate_parameters
 from exceptions import (
     LogoSizeWarning,
     LogoOverlapError,
@@ -14,9 +14,14 @@ from datatypes import (
     Grid,
     GridSnapshot,
     Wall,
-    LOGO,
-    DIRECTION_OFFSETS,
-    OPPOSITE_WALLS,
+)
+
+_LOGO: tuple[str, ...] = (
+    "o   ooo",
+    "o     o",
+    "ooo ooo",
+    "  o o  ",
+    "  o ooo",
 )
 
 
@@ -49,12 +54,6 @@ class MazeGenerator:
         self._path = ()
         self._grid = self._create_grid()
         self._generate_perfect()
-        validate_maze(
-            self._grid,
-            self._entry,
-            self._exit,
-            self._perfect,
-        )
         self._path = self._solve_maze()
 
     def get_grid(self) -> GridSnapshot:
@@ -97,8 +96,8 @@ class MazeGenerator:
     def _get_logo_coords(self) -> set[Coord]:
         """Calculate the coordinates of the centered 42 logo."""
 
-        logo_width = len(LOGO[0])
-        logo_height = len(LOGO)
+        logo_width = len(_LOGO[0])
+        logo_height = len(_LOGO)
 
         if (
             self._width < logo_width + 2
@@ -113,7 +112,7 @@ class MazeGenerator:
         y_off = (self._height - logo_height) // 2
         logo_coords = {
             (x + x_off, y + y_off)
-            for y, row in enumerate(LOGO)
+            for y, row in enumerate(_LOGO)
             for x, char in enumerate(row)
             if char == "o"
         }
@@ -151,12 +150,8 @@ class MazeGenerator:
     def _get_neighbor(self, coordinate: Coord, direction: Wall) -> Coord:
         """Calculate the neighboring coordinate in a given direction."""
 
-        if direction not in DIRECTION_OFFSETS:
-            raise ValueError("Expected a single cardinal direction!")
-
         x, y = coordinate
-        dx, dy = DIRECTION_OFFSETS[direction]
-
+        dx, dy = direction.offset
         return x + dx, y + dy
 
     def _get_neighbors(self, coordinate: Coord) -> list[tuple[Coord, Wall]]:
@@ -167,7 +162,7 @@ class MazeGenerator:
 
         neighbors: list[tuple[Coord, Wall]] = []
 
-        for direction in DIRECTION_OFFSETS:
+        for direction in Wall:
             neighbor = self._get_neighbor(coordinate, direction)
 
             if (
@@ -186,10 +181,9 @@ class MazeGenerator:
 
         for neighbor, direction in self._get_neighbors(coordinate):
             other = self._get_cell(neighbor)
-            opposite = OPPOSITE_WALLS[direction]
 
             if not (cell.walls & direction):
-                if not (other.walls & opposite):
+                if not (other.walls & direction.opposite):
                     neighbors.append(neighbor)
 
         return neighbors
@@ -204,7 +198,7 @@ class MazeGenerator:
         if cell.is_logo or neighbor.is_logo:
             raise ValueError("Cannot carve through the 42 logo!")
         cell.walls &= ~int(direction)
-        neighbor.walls &= ~int(OPPOSITE_WALLS[direction])
+        neighbor.walls &= ~int(direction.opposite)
 
     def _generate_perfect(self) -> None:
         """Generate a perfect maze using randomized iterative DFS."""

@@ -19,6 +19,13 @@ class CellSnapshot:
     is_logo: bool
 
 
+Grid: TypeAlias = tuple[tuple[Cell, ...], ...]
+
+GridSnapshot: TypeAlias = tuple[tuple[CellSnapshot, ...], ...]
+
+Coord: TypeAlias = tuple[int, int]
+
+
 class Wall(IntFlag):
     """Represent cardinal cell walls as bitmask flags."""
 
@@ -27,69 +34,33 @@ class Wall(IntFlag):
     SOUTH = 4
     WEST = 8
 
+    @property
+    def offset(self) -> Coord:
+        """Return the coordinate offset of the direction."""
 
-Grid: TypeAlias = tuple[tuple[Cell, ...], ...]
+        if self not in _DIRECTION_OFFSETS:
+            raise ValueError("Expected a single cardinal direction!")
+        return _DIRECTION_OFFSETS[self]
 
-GridSnapshot: TypeAlias = tuple[tuple[CellSnapshot, ...], ...]
+    @property
+    def opposite(self) -> Wall:
+        """Return the opposite cardinal direction."""
 
-Coord: TypeAlias = tuple[int, int]
+        if self not in _OPPOSITE_WALLS:
+            raise ValueError("Expected a single cardinal direction!")
+        return _OPPOSITE_WALLS[self]
 
-LOGO: tuple[str, ...] = (
-    "o   ooo",
-    "o     o",
-    "ooo ooo",
-    "  o o  ",
-    "  o ooo",
-)
 
-DIRECTION_OFFSETS: Final[dict[Wall, Coord]] = {
+_DIRECTION_OFFSETS: Final[dict[Wall, Coord]] = {
     Wall.NORTH: (0, -1),
     Wall.EAST: (1, 0),
     Wall.SOUTH: (0, 1),
     Wall.WEST: (-1, 0),
 }
 
-OPPOSITE_WALLS: Final[dict[Wall, Wall]] = {
+_OPPOSITE_WALLS: Final[dict[Wall, Wall]] = {
     Wall.NORTH: Wall.SOUTH,
     Wall.EAST: Wall.WEST,
     Wall.SOUTH: Wall.NORTH,
     Wall.WEST: Wall.EAST,
 }
-
-GRID_CHARS: Final[tuple[str, ...]] = (
-    " ", "╵", "╶", "└",
-    "╷", "│", "┌", "├",
-    "╴", "┘", "─", "┴",
-    "┐", "┤", "┬", "┼",
-)
-
-CELL_CHARS: Final[dict[str, str]] = {
-    "entry": "●",
-    "exit": "○",
-    "logo": "█",
-    "path": "p",
-}
-
-COLOR_SETS: Final[tuple[dict[str, str], ...]] = (
-    {
-        "wall": "\033[33m",
-        "entry": "\033[95m",
-        "exit": "\033[91m",
-        "logo": "\033[93m",
-        "path": "\033[36m",
-    },
-    {
-        "wall": "\033[36m",
-        "entry": "\033[92m",
-        "exit": "\033[91m",
-        "logo": "\033[94m",
-        "path": "\033[93m",
-    },
-    {
-        "wall": "",
-        "entry": "",
-        "exit": "",
-        "logo": "",
-        "path": "",
-    },
-)

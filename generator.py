@@ -66,8 +66,18 @@ class MazeGenerator:
             self._grid = self._create_grid()
 
             self._generate_perfect()
-            # if not self._perfect:
-            #    self._braid_maze()
+            if not self._perfect:
+                self._braid_maze()
+            try:
+                self._grid = self._create_grid()
+
+                self._generate_perfect()
+                if not self._perfect:
+                    self._braid_maze()
+                self._path = self._solve_maze()
+            finally:
+                if not self._path:
+                    self._grid = ()
             self._path = self._solve_maze()
         finally:
             if not self._path:
@@ -258,6 +268,36 @@ class MazeGenerator:
         cell.remove_wall(direction)
         neighbor.remove_wall(direction.opposite)
 
+    def _creates_open_square(
+        self,
+        coordinate: Coord,
+        direction: Wall,
+    ) -> bool:
+        """Check wether removing a wall would form a 2x2 open area."""
+
+        if direction in (Wall.NORTH, Wall.SOUTH):
+            perp_dirs = (Wall.WEST, Wall.EAST)
+        else:
+            perp_dirs = (Wall.NORTH, Wall.SOUTH)
+
+        neighbor = self._get_neighbor(coordinate, direction)
+
+        for side in perp_dirs:
+            side_coord = self._get_neighbor(coordinate, side)
+            if not self._in_bounds(side_coord):
+                continue
+            cell = self._get_cell(coordinate)
+            other = self._get_cell(neighbor)
+            side_cell = self._get_cell(side_coord)
+            if (
+                not cell.has_wall(side)
+                and not other.has_wall(side)
+                and not side_cell.has_wall(direction)
+            ):
+                return True
+
+        return False
+
     def _generate_perfect(self) -> None:
         """Generate a perfect maze using randomized iterative DFS."""
 
@@ -291,6 +331,40 @@ class MazeGenerator:
             raise MazeGenerationError(
                 "Not all traversable maze cells could be reached!"
             )
+
+    def _braid_maze(self) -> None:
+        """Remove dead ends to introduce loops into a perfect maze."""
+
+        coords: list[Coord] = [
+            (x, y)
+            for y in range(self._height)
+            for x in range(self._width)
+            if not self._grid[y][x].is_logo
+        ]
+        self._rng.shuffle(coords)
+
+        for coord in coords:
+            cell = self._get_cell(coord)
+            if not cell.is_dead_end:
+                continue
+
+            closed_neighbors: list[tuple[Coord, Wall]] = [
+                (neighbor, direction)
+                for neighbor, direction in self._get_neighbors(coord)
+                if cell.has_wall(direction)
+                and not self._creates_open_square(coord, direction)
+            ]
+            if not closed_neighbors:
+                continue
+
+            dead_end_neighbors = [
+                (neighbor, direction)
+                for neighbor, direction in closed_neighbors
+                if self._get_cell(neighbor).is_dead_end
+            ]
+            candidates = dead_end_neighbors or closed_neighbors
+            _, chosen_direction = self._rng.choice(candidates)
+            self._remove_wall(coord, chosen_direction)
 
     def _reconstruct_path(
         self,

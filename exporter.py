@@ -1,6 +1,6 @@
 from pathlib import Path
 from typing import Final
-from datatypes import Coord, GridSnapshot
+from datatypes import GridSnapshot, Coord, SolutionPath
 
 _DIRECTION_LETTERS: Final[dict[Coord, str]] = {
     (0, -1): "N",
@@ -10,7 +10,7 @@ _DIRECTION_LETTERS: Final[dict[Coord, str]] = {
 }
 
 
-def _encode_path(path: tuple[Coord, ...]) -> str:
+def _encode_path(path: SolutionPath) -> str:
     """Convert consecutive path coordinates into cardinal directions."""
 
     directions: list[str] = []
@@ -30,7 +30,7 @@ def export_maze(
     grid: GridSnapshot,
     entry: Coord,
     exit: Coord,
-    path: tuple[Coord, ...],
+    path: SolutionPath,
 ) -> None:
     """Write the maze and its shortest solution in hexadecimal format."""
 

@@ -4,8 +4,9 @@ from collections.abc import Mapping
 from typing import TypeAlias, Final
 from datatypes import (
     GridSnapshot,
-    Wall,
     Coord,
+    SolutionPath,
+    Wall,
 )
 
 StyledChar: TypeAlias = tuple[str, str]
@@ -83,7 +84,7 @@ class MazeRenderer:
         grid: GridSnapshot,
         entry: Coord,
         exit: Coord,
-        path: tuple[Coord] | None = None,
+        path: SolutionPath | None = None,
     ) -> None:
         """Render the maze with an optional solution path."""
 
@@ -162,7 +163,7 @@ class MazeRenderer:
     def _set_path(
         self,
         canvas: Canvas,
-        path: tuple[Coord] | None,
+        path: SolutionPath | None,
     ) -> None:
         """Stamp a continous solution path, entry, and exit onto the canvas."""
 

@@ -18,12 +18,12 @@ def main() -> int:
         print("Usage: python3 a_maze_ing.py <config_file>", file=sys.stderr)
         return 2
 
-    filepath = Path(sys.argv[1])
     show_path = False
+    configpath = Path(sys.argv[1])
     warnings.formatwarning = format_warning
     session_warnings: list[warnings.WarningMessage] = []
     try:
-        config = MazeConfig.parse_from_file(filepath)
+        config = MazeConfig.parse_from_file(configpath)
         maze = MazeGenerator(
                 width=config.width,
                 height=config.height,
@@ -33,13 +33,13 @@ def main() -> int:
                 seed=config.seed,
             )
         maze.generate()
-        # export_maze(
-        #    filepath="maze.txt",
-        #    grid=maze.get_grid(),
-        #    entry=maze._entry,
-        #    exit=maze._exit
-        #    path=maze.get_path(),
-        # )
+        export_maze(
+            filepath=Path("maze.txt"),
+            grid=maze.get_grid(),
+            entry=config.entry,
+            exit=config.exit,
+            path=maze.get_path(),
+        )
         renderer = MazeRenderer()
         with warnings.catch_warnings(record=True) as session_warnings:
             with alternate_screen():

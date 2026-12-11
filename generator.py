@@ -10,9 +10,10 @@ from exceptions import (
 from datatypes import (
     Cell,
     CellSnapshot,
-    Coord,
     Grid,
     GridSnapshot,
+    Coord,
+    SolutionPath,
     Wall,
 )
 
@@ -47,7 +48,7 @@ class MazeGenerator:
         self._perfect = perfect
         self._rng = random.Random(seed)
         self._grid: Grid = ()
-        self._path: tuple[Coord, ...] = ()
+        self._path: SolutionPath = ()
 
     def generate(self) -> None:
         """Generate a new maze from the configured parameters."""
@@ -70,7 +71,7 @@ class MazeGenerator:
             for row in self._grid
         )
 
-    def get_path(self) -> tuple[Coord, ...]:
+    def get_path(self) -> SolutionPath:
         """Return the shortest path from entry to exit."""
 
         if not self._path:
@@ -108,6 +109,7 @@ class MazeGenerator:
                 LogoSizeWarning
             )
             return set()
+
         x_off = (self._width - logo_width) // 2
         y_off = (self._height - logo_height) // 2
         logo_coords = {
@@ -116,7 +118,9 @@ class MazeGenerator:
             for x, char in enumerate(row)
             if char == "o"
         }
+
         self._validate_logo_coords(logo_coords)
+
         return logo_coords
 
     def _create_grid(self) -> Grid:
@@ -136,6 +140,7 @@ class MazeGenerator:
         """Check whether a coordinate lies within the maze."""
 
         x, y = coordinate
+
         return 0 <= x < self._width and 0 <= y < self._height
 
     def _get_cell(self, coordinate: Coord) -> Cell:
@@ -145,6 +150,7 @@ class MazeGenerator:
             raise ValueError(f"Coordinate {coordinate} is out of bounds!")
 
         x, y = coordinate
+
         return self._grid[y][x]
 
     def _get_neighbor(self, coordinate: Coord, direction: Wall) -> Coord:
@@ -152,6 +158,7 @@ class MazeGenerator:
 
         x, y = coordinate
         dx, dy = direction.offset
+
         return x + dx, y + dy
 
     def _get_neighbors(self, coordinate: Coord) -> list[tuple[Coord, Wall]]:
@@ -197,6 +204,7 @@ class MazeGenerator:
 
         if cell.is_logo or neighbor.is_logo:
             raise ValueError("Cannot carve through the 42 logo!")
+
         cell.walls &= ~int(direction)
         neighbor.walls &= ~int(direction.opposite)
 
@@ -237,7 +245,7 @@ class MazeGenerator:
     def _reconstruct_path(
         self,
         parents: dict[Coord, Coord | None],
-    ) -> tuple[Coord, ...]:
+    ) -> SolutionPath:
         """Reconstruct the solution from the predecessor mapping."""
 
         path: list[Coord] = []
@@ -250,7 +258,7 @@ class MazeGenerator:
 
         return tuple(path)
 
-    def _solve_maze(self) -> tuple[Coord, ...]:
+    def _solve_maze(self) -> SolutionPath:
         """Find the shortest path using breadth-first search."""
 
         queue: deque[Coord] = deque([self._entry])

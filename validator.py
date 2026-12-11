@@ -1,8 +1,6 @@
 from datatypes import Coord
 from exceptions import MazeSizeError
-from typing import cast, TypeAlias
-
-MazeGraph: TypeAlias = dict[Coord, list[Coord]]
+from typing import cast
 
 
 def validate_parameters(

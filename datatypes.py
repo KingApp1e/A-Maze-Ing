@@ -25,6 +25,8 @@ GridSnapshot: TypeAlias = tuple[tuple[CellSnapshot, ...], ...]
 
 Coord: TypeAlias = tuple[int, int]
 
+SolutionPath: TypeAlias = tuple[Coord, ...]
+
 
 class Wall(IntFlag):
     """Represent cardinal cell walls as bitmask flags."""

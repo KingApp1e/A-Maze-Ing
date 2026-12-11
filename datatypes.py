@@ -1,6 +1,9 @@
 from enum import IntFlag
 from dataclasses import dataclass
-from typing import TypeAlias, Final
+from typing import TypeAlias, Final, Self
+
+
+Coord: TypeAlias = tuple[int, int]
 
 
 class Wall(IntFlag):
@@ -20,7 +23,7 @@ class Wall(IntFlag):
         return _DIRECTION_OFFSETS[self]
 
     @property
-    def opposite(self) -> Wall:
+    def opposite(self) -> Self:
         """Return the opposite cardinal direction."""
 
         if self not in _OPPOSITE_WALLS:
@@ -84,7 +87,5 @@ class CellSnapshot:
 Grid: TypeAlias = tuple[tuple[Cell, ...], ...]
 
 GridSnapshot: TypeAlias = tuple[tuple[CellSnapshot, ...], ...]
-
-Coord: TypeAlias = tuple[int, int]
 
 SolutionPath: TypeAlias = tuple[Coord, ...]

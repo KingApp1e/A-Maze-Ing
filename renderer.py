@@ -23,7 +23,7 @@ _GRID_CHARS: Final[tuple[str, ...]] = (
 _CELL_CHARS: Final[dict[str, str]] = {
     "entry": "●",
     "exit": "○",
-    "logo": "╱",
+    "logo": "╠╬╣",
 }
 
 _COLOR_SETS: Final[tuple[dict[str, str], ...]] = (
@@ -43,15 +43,7 @@ _COLOR_SETS: Final[tuple[dict[str, str], ...]] = (
         "logo": "\033[38;5;129m",
         "path": "\033[38;5;231m",
     },
-    # 3. Toxic Neon
-    {
-        "wall": "\033[38;5;27m",
-        "entry": "\033[38;5;226m",
-        "exit": "\033[38;5;202m",
-        "logo": "\033[38;5;118m",
-        "path": "\033[38;5;198m",
-    },
-    # 4. Trans Pride
+    # 3. Trans Pride
     {
         "wall": "\033[38;5;218m",
         "entry": "\033[38;5;81m",
@@ -59,7 +51,7 @@ _COLOR_SETS: Final[tuple[dict[str, str], ...]] = (
         "logo": "\033[38;5;117m",
         "path": "\033[38;5;231m",
     },
-    # 5. Aroace Sunset
+    # 4. Aroace Sunset
     {
         "wall": "\033[38;5;75m",
         "entry": "\033[38;5;231m",
@@ -67,13 +59,21 @@ _COLOR_SETS: Final[tuple[dict[str, str], ...]] = (
         "logo": "\033[38;5;214m",
         "path": "\033[38;5;220m",
     },
+    # 5. Toxic Neon
+    {
+        "wall": "\033[38;5;27m",
+        "entry": "\033[38;5;226m",
+        "exit": "\033[38;5;202m",
+        "logo": "\033[38;5;118m",
+        "path": "\033[38;5;198m",
+    },
     # 6. Monochrome
     {
         "wall": "",
         "entry": "",
         "exit": "",
         "logo": "",
-        "path": "",
+        "path": "\033[38;5;231m",
     },
 )
 
@@ -148,8 +148,8 @@ class MazeRenderer:
                 if cell.walls & Wall.EAST:
                     canvas[cy][cx + 2] = v_wall
                 if cell.is_logo:
-                    for dx in (-1, 0, 1):
-                        canvas[cy][cx + dx] = logo
+                    for dx, char in zip((-1, 0, 1), self._chars["logo"]):
+                        canvas[cy][cx + dx] = self._style_char(char, "logo")
 
     def _set_junctions(self, canvas: Canvas) -> None:
         """Resolve wall intersections and rounded outer corners."""

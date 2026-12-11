@@ -1,5 +1,7 @@
+import os
+import tty
 import sys
-import warnings
+import termios
 from pathlib import Path
 from pydantic import ValidationError
 from collections.abc import Generator
@@ -19,8 +21,6 @@ def main() -> int:
         return 2
 
     show_path = False
-    warnings.formatwarning = format_warning
-    session_warnings: list[warnings.WarningMessage] = []
     try:
         config = MazeConfig.parse_from_file(Path(sys.argv[1]))
         maze = MazeGenerator(
@@ -37,37 +37,44 @@ def main() -> int:
             grid=maze.get_grid(),
             entry=config.entry,
             exit=config.exit,
-            path=maze.get_path(),
+            path=maze.path,
         )
         renderer = MazeRenderer()
-        with warnings.catch_warnings(record=True) as session_warnings:
-            with alternate_screen():
-                while True:
-                    clear_screen()
-                    renderer.render(
-                        grid=maze.get_grid(),
-                        entry=config.entry,
-                        exit=config.exit,
-                        path=maze.get_path() if show_path else None,
+        with alternate_screen(), cbreak_mode():
+            while True:
+                clear_screen()
+                renderer.render(
+                    grid=maze.get_grid(),
+                    entry=config.entry,
+                    exit=config.exit,
+                    path=maze.path if show_path else None,
+                )
+                print(
+                    "\n1. Regenerate\t\t"
+                    "2. Change color\t\t"
+                    "3. Toggle path\t\t"
+                    "4. Quit\n"
+                )
+                if not maze.has_logo:
+                    msg = (
+                        "Warning: Not enough space to display the 42 logo!"
                     )
-                    print(
-                        "\n1. Regenerate\t\t"
-                        "2. Change color\t\t"
-                        "3. Toggle path\t\t"
-                        "4. Quit\n"
-                    )
-                    try:
-                        choice = input("Select option: ").strip()
-                    except EOFError:
-                        break
-                    if choice == "1":
-                        maze.generate()
-                    elif choice == "2":
-                        renderer.next_color()
-                    elif choice == "3":
-                        show_path = not show_path
-                    elif choice == "4":
-                        break
+                    if sys.stdout.isatty():
+                        print(f"\033[93m{msg}\033[0m")
+                    else:
+                        print(msg)
+                print(
+                    "\nPlease select an option! (1-4)", end="", flush=True
+                )
+                choice = read_key()
+                if choice in ("", "4", "\x04"):
+                    break
+                if choice == "1":
+                    maze.generate()
+                elif choice == "2":
+                    renderer.next_color()
+                elif choice == "3":
+                    show_path = not show_path
 
     except ValidationError as e:
         for err in e.errors():
@@ -92,37 +99,49 @@ def main() -> int:
         print("\nInterrupted by user.", file=sys.stderr)
         return 130
 
-    finally:
-        for warning in session_warnings:
-            print(f"Warning: {warning.message}", file=sys.stderr)
-
     return 0
-
-
-def format_warning(
-    message: Warning | str,
-    category: type[Warning],
-    filename: str,
-    lineno: int,
-    line: str | None = None,
-) -> str:
-    """Format warnings as concise user-facing messages."""
-
-    return f"Warning: {message}\n"
 
 
 @contextmanager
 def alternate_screen() -> Generator[None, None, None]:
     """Preserve and restore the original terminal screen."""
+
     if not sys.stdout.isatty():
         yield
         return
 
     try:
-        print("\033[?1049h", end="", flush=True)
+        print("\033[?1049h\033[?25l", end="", flush=True)
         yield
     finally:
-        print("\033[?1049l", end="", flush=True)
+        print("\033[?1049l\033[?25h", end="", flush=True)
+
+
+@contextmanager
+def cbreak_mode() -> Generator[None, None, None]:
+    """Disable line buffering and input echo on stdin."""
+
+    if not sys.stdin.isatty():
+        yield
+        return
+
+    fd = sys.stdin.fileno()
+    old_settings = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        yield
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
+
+
+def read_key() -> str:
+    """Read a single character from stdin without Enter."""
+
+    if sys.stdin.isatty():
+        data = os.read(sys.stdin.fileno(), 1)
+        return data.decode("utf-8", errors="ignore")
+
+    return sys.stdin.read(1)
 
 
 def clear_screen() -> None:

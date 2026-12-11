@@ -3,31 +3,6 @@ from dataclasses import dataclass
 from typing import TypeAlias, Final
 
 
-@dataclass
-class Cell:
-    """Represent a single maze cell."""
-
-    walls: int = 0b1111
-    is_logo: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class CellSnapshot:
-    """Represent an immutable snapshot of a maze cell."""
-
-    walls: int
-    is_logo: bool
-
-
-Grid: TypeAlias = tuple[tuple[Cell, ...], ...]
-
-GridSnapshot: TypeAlias = tuple[tuple[CellSnapshot, ...], ...]
-
-Coord: TypeAlias = tuple[int, int]
-
-SolutionPath: TypeAlias = tuple[Coord, ...]
-
-
 class Wall(IntFlag):
     """Represent cardinal cell walls as bitmask flags."""
 
@@ -66,3 +41,50 @@ _OPPOSITE_WALLS: Final[dict[Wall, Wall]] = {
     Wall.SOUTH: Wall.NORTH,
     Wall.WEST: Wall.EAST,
 }
+
+
+@dataclass
+class Cell:
+    """Represent a single maze cell."""
+
+    walls: int = 0b1111
+    is_logo: bool = False
+
+    @property
+    def wall_count(self) -> int:
+        """Return the number of closed walls."""
+
+        return self.walls.bit_count()
+
+    @property
+    def is_dead_end(self) -> bool:
+        """Indicate whether the cell has exactly one open passage."""
+
+        return self.wall_count == 3
+
+    def has_wall(self, direction: Wall) -> bool:
+        """Check whether the specified wall is closed."""
+
+        return bool(self.walls & direction)
+
+    def remove_wall(self, direction: Wall) -> None:
+        """Open the specified wall."""
+
+        self.walls &= ~int(direction)
+
+
+@dataclass(frozen=True, slots=True)
+class CellSnapshot:
+    """Represent an immutable snapshot of a maze cell."""
+
+    walls: int
+    is_logo: bool
+
+
+Grid: TypeAlias = tuple[tuple[Cell, ...], ...]
+
+GridSnapshot: TypeAlias = tuple[tuple[CellSnapshot, ...], ...]
+
+Coord: TypeAlias = tuple[int, int]
+
+SolutionPath: TypeAlias = tuple[Coord, ...]

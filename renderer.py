@@ -14,10 +14,10 @@ StyledChar: TypeAlias = tuple[str, str]
 Canvas: TypeAlias = list[list[StyledChar]]
 
 _GRID_CHARS: Final[tuple[str, ...]] = (
-    " ", "╵", "╶", "└",
-    "╷", "│", "┌", "├",
-    "╴", "┘", "─", "┴",
-    "┐", "┤", "┬", "┼",
+    " ", "╵", "╶", "╰",
+    "╷", "│", "╭", "├",
+    "╴", "╯", "─", "┴",
+    "╮", "┤", "┬", "┼",
 )
 
 _CELL_CHARS: Final[dict[str, str]] = {
@@ -26,30 +26,48 @@ _CELL_CHARS: Final[dict[str, str]] = {
     "logo": "╱",
 }
 
-_PATH_CHARS: Final[dict[int, str]] = {
-    Wall.NORTH | Wall.SOUTH: "│",
-    Wall.EAST | Wall.WEST: "─",
-    Wall.SOUTH | Wall.EAST: "╭",
-    Wall.SOUTH | Wall.WEST: "╮",
-    Wall.NORTH | Wall.EAST: "╰",
-    Wall.NORTH | Wall.WEST: "╯",
-}
-
 _COLOR_SETS: Final[tuple[dict[str, str], ...]] = (
+    # 1. Lesbian Pride
     {
-        "wall": "\033[33m",
-        "entry": "\033[95m",
-        "exit": "\033[91m",
-        "logo": "\033[93m",
-        "path": "\033[36m",
+        "wall": "\033[38;5;231m",
+        "entry": "\033[38;5;202m",
+        "exit": "\033[38;5;162m",
+        "logo": "\033[38;5;208m",
+        "path": "\033[38;5;212m",
     },
+    # 2. Asexual Pride
     {
-        "wall": "\033[36m",
-        "entry": "\033[92m",
-        "exit": "\033[91m",
-        "logo": "\033[94m",
-        "path": "\033[93m",
+        "wall": "\033[38;5;240m",
+        "entry": "\033[38;5;183m",
+        "exit": "\033[38;5;246m",
+        "logo": "\033[38;5;129m",
+        "path": "\033[38;5;231m",
     },
+    # 3. Toxic Neon
+    {
+        "wall": "\033[38;5;27m",
+        "entry": "\033[38;5;226m",
+        "exit": "\033[38;5;202m",
+        "logo": "\033[38;5;118m",
+        "path": "\033[38;5;198m",
+    },
+    # 4. Trans Pride
+    {
+        "wall": "\033[38;5;218m",
+        "entry": "\033[38;5;81m",
+        "exit": "\033[38;5;211m",
+        "logo": "\033[38;5;117m",
+        "path": "\033[38;5;231m",
+    },
+    # 5. Aroace Sunset
+    {
+        "wall": "\033[38;5;75m",
+        "entry": "\033[38;5;231m",
+        "exit": "\033[38;5;33m",
+        "logo": "\033[38;5;214m",
+        "path": "\033[38;5;220m",
+    },
+    # 6. Monochrome
     {
         "wall": "",
         "entry": "",
@@ -65,19 +83,22 @@ class MazeRenderer:
 
     def __init__(
         self,
-        cell_chars: Mapping[str, str] = _CELL_CHARS,
     ) -> None:
         """Initialize the maze rendering settings."""
 
-        self._chars = cell_chars
+        self._chars = _CELL_CHARS
         self._color_index = 0
-        self._colors = _COLOR_SETS[self._color_index]
+
+    @property
+    def _colors(self) -> Mapping[str, str]:
+        """Return the currently selected color scheme."""
+
+        return _COLOR_SETS[self._color_index]
 
     def next_color(self) -> None:
         """Advance to the next color scheme."""
 
         self._color_index = (self._color_index + 1) % len(_COLOR_SETS)
-        self._colors = _COLOR_SETS[self._color_index]
 
     def render(
         self,
@@ -133,28 +154,19 @@ class MazeRenderer:
     def _set_junctions(self, canvas: Canvas) -> None:
         """Resolve wall intersections and rounded outer corners."""
 
-        rounded: dict[Coord, str] = {
-            (0, 0): "╭",
-            (self._render_w - 1, 0): "╮",
-            (0, self._render_h - 1): "╰",
-            (self._render_w - 1, self._render_h - 1): "╯",
-        }
         for y in range(0, self._render_h, 2):
             for x in range(0, self._render_w, 4):
-                if (x, y) in rounded:
-                    canvas[y][x] = self._style_char(
-                        rounded[(x, y)], "wall"
-                    )
-                    continue
                 mask = 0
-                if y > 0 and canvas[y - 1][x][0] != " ":
-                    mask |= Wall.NORTH
-                if x + 1 < self._render_w and canvas[y][x + 1][0] != " ":
-                    mask |= Wall.EAST
-                if y + 1 < self._render_h and canvas[y + 1][x][0] != " ":
-                    mask |= Wall.SOUTH
-                if x > 0 and canvas[y][x - 1][0] != " ":
-                    mask |= Wall.WEST
+                for direction in Wall:
+                    dx, dy = direction.offset
+                    nx, ny = x + dx, y + dy
+
+                    if (
+                        0 <= nx < self._render_w
+                        and 0 <= ny < self._render_h
+                        and canvas[ny][nx][0] != " "
+                    ):
+                        mask |= direction
                 canvas[y][x] = self._style_char(_GRID_CHARS[mask], "wall")
 
     def _set_path(
@@ -165,12 +177,8 @@ class MazeRenderer:
         """Stamp a continous solution path, entry, and exit onto the canvas."""
 
         if path:
-            h_path = self._style_char(
-                _PATH_CHARS[Wall.EAST | Wall.WEST], "path"
-            )
-            v_path = self._style_char(
-                _PATH_CHARS[Wall.NORTH | Wall.SOUTH], "path"
-            )
+            h_path = self._style_char(_GRID_CHARS[10], "path")
+            v_path = self._style_char(_GRID_CHARS[5], "path")
 
             for (x1, y1), (x2, y2) in pairwise(path):
                 cy, cx = 2 * y1 + 1, 4 * x1 + 2
@@ -196,9 +204,9 @@ class MazeRenderer:
                     mask |= Wall.SOUTH
                 if canvas[cy][cx - 1] == h_path:
                     mask |= Wall.WEST
-                if mask in _PATH_CHARS:
+                if mask.bit_count() == 2:
                     canvas[cy][cx] = self._style_char(
-                        _PATH_CHARS[mask],
+                        _GRID_CHARS[mask],
                         "path",
                     )
 

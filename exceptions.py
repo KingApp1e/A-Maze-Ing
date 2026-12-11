@@ -8,7 +8,3 @@ class MazeGenerationError(RuntimeError):
 
 class LogoOverlapError(ValueError):
     """Indicate an invalid coordinate placement regarding the logo."""
-
-
-class LogoSizeWarning(UserWarning):
-    """Indicate insufficient space for the 42 logo."""

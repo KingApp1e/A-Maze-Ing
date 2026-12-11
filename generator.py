@@ -1,11 +1,9 @@
 import random
-import warnings
 from collections import deque
 from validator import validate_parameters
 from exceptions import (
-    LogoSizeWarning,
-    LogoOverlapError,
     MazeGenerationError,
+    LogoOverlapError,
 )
 from datatypes import (
     Cell,
@@ -40,7 +38,14 @@ class MazeGenerator:
     ) -> None:
         """Initialize maze parameters, random state, and grid."""
 
-        validate_parameters(width, height, entry, exit, perfect)
+        validate_parameters(
+            width,
+            height,
+            entry,
+            exit,
+            perfect,
+            seed,
+        )
         self._width = width
         self._height = height
         self._entry = entry
@@ -49,13 +54,24 @@ class MazeGenerator:
         self._rng = random.Random(seed)
         self._grid: Grid = ()
         self._path: SolutionPath = ()
+        self._has_logo: bool = True
 
     def generate(self) -> None:
         """Generate a new maze from the configured parameters."""
+
         self._path = ()
-        self._grid = self._create_grid()
-        self._generate_perfect()
-        self._path = self._solve_maze()
+        self._grid = ()
+
+        try:
+            self._grid = self._create_grid()
+
+            self._generate_perfect()
+            # if not self._perfect:
+            #    self._braid_maze()
+            self._path = self._solve_maze()
+        finally:
+            if not self._path:
+                self._grid = ()
 
     def get_grid(self) -> GridSnapshot:
         """Return an immutable snapshot of the current maze grid."""
@@ -71,13 +87,50 @@ class MazeGenerator:
             for row in self._grid
         )
 
-    def get_path(self) -> SolutionPath:
+    @property
+    def path(self) -> tuple[Coord, ...]:
         """Return the shortest path from entry to exit."""
 
         if not self._path:
             raise MazeGenerationError("No solution is available!")
 
         return self._path
+
+    @property
+    def width(self) -> int:
+        """Return the maze width."""
+
+        return self._width
+
+    @property
+    def height(self) -> int:
+        """Return the maze height."""
+
+        return self._height
+
+    @property
+    def entry(self) -> Coord:
+        """Return the entry coordinates."""
+
+        return self._entry
+
+    @property
+    def exit(self) -> Coord:
+        """Return the exit coordinates."""
+
+        return self._exit
+
+    @property
+    def perfect(self) -> bool:
+        """Indicate whether perfect generation is configured."""
+
+        return self._perfect
+
+    @property
+    def has_logo(self) -> bool:
+        """Indicate whether the maze includes the 42 logo."""
+
+        return self._has_logo
 
     def _validate_logo_coords(
             self,
@@ -104,10 +157,7 @@ class MazeGenerator:
             self._width < logo_width + 2
             or self._height < logo_height + 2
         ):
-            warnings.warn(
-                "Maze is too small for the 42 logo, omitting it!",
-                LogoSizeWarning
-            )
+            self._has_logo = False
             return set()
 
         x_off = (self._width - logo_width) // 2
@@ -205,8 +255,8 @@ class MazeGenerator:
         if cell.is_logo or neighbor.is_logo:
             raise ValueError("Cannot carve through the 42 logo!")
 
-        cell.walls &= ~int(direction)
-        neighbor.walls &= ~int(direction.opposite)
+        cell.remove_wall(direction)
+        neighbor.remove_wall(direction.opposite)
 
     def _generate_perfect(self) -> None:
         """Generate a perfect maze using randomized iterative DFS."""

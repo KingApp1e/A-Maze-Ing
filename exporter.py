@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Final
+from itertools import pairwise
 from datatypes import GridSnapshot, Coord, SolutionPath
 
 _DIRECTION_LETTERS: Final[dict[Coord, str]] = {
@@ -15,7 +16,7 @@ def _encode_path(path: SolutionPath) -> str:
 
     directions: list[str] = []
 
-    for (x1, y1), (x2, y2) in zip(path, path[1:]):
+    for (x1, y1), (x2, y2) in pairwise(path):
         offset = (x2 - x1, y2 - y1)
         direction = _DIRECTION_LETTERS.get(offset)
         if direction is None:
@@ -26,7 +27,7 @@ def _encode_path(path: SolutionPath) -> str:
 
 
 def export_maze(
-    filepath: Path,
+    dest: Path,
     grid: GridSnapshot,
     entry: Coord,
     exit: Coord,
@@ -39,7 +40,7 @@ def export_maze(
 
     solution = _encode_path(path)
 
-    with filepath.open("w", encoding="utf-8", newline="\n") as file:
+    with dest.open("w", encoding="utf-8", newline="\n") as file:
         for row in grid:
             file.write("".join(f"{cell.walls:X}" for cell in row) + "\n")
 

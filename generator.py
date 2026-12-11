@@ -81,7 +81,7 @@ class MazeGenerator:
 
     def _validate_logo_coords(
             self,
-            logo_coords: set[Coord]
+            logo_coords: set[Coord],
     ) -> None:
         """Ensure the entry and exit do not overlap the logo."""
 

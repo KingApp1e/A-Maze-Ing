@@ -111,9 +111,7 @@ class MazeRenderer:
 
         h_wall = self._style_char(_GRID_CHARS[10], "wall")
         v_wall = self._style_char(_GRID_CHARS[5], "wall")
-        logo_left, logo_mid, logo_right = (
-            self._style_char(ch, "logo") for ch in self._chars["logo"]
-        )
+        logo = self._style_char(self._chars["logo"], "logo")
 
         for y, row in enumerate(self._grid):
             for x, cell in enumerate(row):
@@ -129,9 +127,8 @@ class MazeRenderer:
                 if cell.walls & Wall.EAST:
                     canvas[cy][cx + 2] = v_wall
                 if cell.is_logo:
-                    canvas[cy][cx - 1] = logo_left
-                    canvas[cy][cx] = logo_mid
-                    canvas[cy][cx + 1] = logo_right
+                    for dx in (-1, 0, 1):
+                        canvas[cy][cx + dx] = logo
 
     def _set_junctions(self, canvas: Canvas) -> None:
         """Resolve wall intersections and rounded outer corners."""

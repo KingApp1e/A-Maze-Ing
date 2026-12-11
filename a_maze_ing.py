@@ -1,14 +1,14 @@
 import sys
 import warnings
-from collections.abc import Generator
-from contextlib import contextmanager
 from pathlib import Path
 from pydantic import ValidationError
-from exceptions import MazeGenerationError
+from collections.abc import Generator
+from contextlib import contextmanager
 from parser import MazeConfig
 from generator import MazeGenerator
 from renderer import MazeRenderer
 from exporter import export_maze
+from exceptions import MazeGenerationError
 
 
 def main() -> int:
@@ -19,11 +19,10 @@ def main() -> int:
         return 2
 
     show_path = False
-    configpath = Path(sys.argv[1])
     warnings.formatwarning = format_warning
     session_warnings: list[warnings.WarningMessage] = []
     try:
-        config = MazeConfig.parse_from_file(configpath)
+        config = MazeConfig.parse_from_file(Path(sys.argv[1]))
         maze = MazeGenerator(
                 width=config.width,
                 height=config.height,
@@ -34,7 +33,7 @@ def main() -> int:
             )
         maze.generate()
         export_maze(
-            filepath=Path("maze.txt"),
+            dest=config.output_file,
             grid=maze.get_grid(),
             entry=config.entry,
             exit=config.exit,

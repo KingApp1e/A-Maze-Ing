@@ -1,7 +1,7 @@
+from __future__ import annotations
 from enum import IntFlag
 from dataclasses import dataclass
-from typing import TypeAlias, Final, Self
-
+from typing import TypeAlias, Final
 
 Coord: TypeAlias = tuple[int, int]
 
@@ -20,14 +20,16 @@ class Wall(IntFlag):
 
         if self not in _DIRECTION_OFFSETS:
             raise ValueError("Expected a single cardinal direction!")
+
         return _DIRECTION_OFFSETS[self]
 
     @property
-    def opposite(self) -> Self:
+    def opposite(self) -> Wall:
         """Return the opposite cardinal direction."""
 
         if self not in _OPPOSITE_WALLS:
             raise ValueError("Expected a single cardinal direction!")
+
         return _OPPOSITE_WALLS[self]
 
 

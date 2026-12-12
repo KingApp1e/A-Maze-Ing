@@ -1,3 +1,7 @@
+from pathlib import Path
+from typing_extensions import Self
+from datatypes import Coord
+from validator import validate_parameters
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -5,10 +9,6 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-from pathlib import Path
-from typing_extensions import Self
-from datatypes import Coord
-from validator import validate_parameters
 
 
 class MazeConfig(BaseModel):
@@ -41,7 +41,9 @@ class MazeConfig(BaseModel):
             parts: list[str] = value.split(",")
             if len(parts) != 2:
                 raise ValueError("Coordinates must be in 'x,y' form")
+
             return (parts[0].strip(), parts[1].strip())
+
         return value
 
     @model_validator(mode="after")
@@ -55,6 +57,7 @@ class MazeConfig(BaseModel):
             self.exit,
             self.perfect,
         )
+
         return self
 
     @staticmethod
@@ -83,4 +86,5 @@ class MazeConfig(BaseModel):
                         f"Line {line_num}: {key} has been provided twice!"
                     )
                 config[key] = value
+
         return config

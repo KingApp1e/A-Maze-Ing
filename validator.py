@@ -58,7 +58,6 @@ def _validate_coord_type(name: str, coord: object) -> None:
     values = cast(tuple[object, ...], coord)
 
     if (
-        len(values) != 2
-        or any(type(value) is not int for value in values)
+        len(values) != 2 or any(type(value) is not int for value in values)
     ):
         raise ValueError(f"{name} must be a tuple of two integers!")

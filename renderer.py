@@ -3,10 +3,10 @@ from itertools import groupby, pairwise
 from collections.abc import Mapping
 from typing import TypeAlias, Final
 from datatypes import (
+    Wall,
     GridSnapshot,
     Coord,
     SolutionPath,
-    Wall,
 )
 
 StyledChar: TypeAlias = tuple[str, str]
@@ -73,7 +73,7 @@ _COLOR_SETS: Final[tuple[dict[str, str], ...]] = (
         "entry": "",
         "exit": "",
         "logo": "",
-        "path": "\033[38;5;231m",
+        "path": "\033[38;5;244m"
     },
 )
 
@@ -132,7 +132,6 @@ class MazeRenderer:
 
         h_wall = self._style_char(_GRID_CHARS[10], "wall")
         v_wall = self._style_char(_GRID_CHARS[5], "wall")
-        logo = self._style_char(self._chars["logo"], "logo")
 
         for y, row in enumerate(self._grid):
             for x, cell in enumerate(row):
@@ -223,6 +222,7 @@ class MazeRenderer:
         """Associate a character with its ANSI color code."""
 
         color = self._colors[role] if self._use_color and char != " " else ""
+
         return char, color
 
     @staticmethod
@@ -236,4 +236,5 @@ class MazeRenderer:
                 parts.append(f"{color}{text}\033[0m")
             else:
                 parts.append(text)
+
         return "".join(parts)

@@ -6,13 +6,13 @@ from exceptions import (
     LogoOverlapError,
 )
 from datatypes import (
+    Wall,
     Cell,
     CellSnapshot,
     Grid,
     GridSnapshot,
     Coord,
     SolutionPath,
-    Wall,
 )
 
 _LOGO: tuple[str, ...] = (
@@ -52,33 +52,23 @@ class MazeGenerator:
         self._exit = exit
         self._perfect = perfect
         self._rng = random.Random(seed)
+        self._has_logo: bool = True
         self._grid: Grid = ()
         self._path: SolutionPath = ()
-        self._has_logo: bool = True
 
     def generate(self) -> None:
         """Generate a new maze from the configured parameters."""
 
-        self._path = ()
-        self._grid = ()
+        self._grid = self._path = ()
 
         try:
-            self._grid = self._create_grid()
-
-            self._generate_perfect()
-            if not self._perfect:
-                self._braid_maze()
-            try:
+            for _ in range(1 if self._perfect else 50):
                 self._grid = self._create_grid()
-
                 self._generate_perfect()
-                if not self._perfect:
-                    self._braid_maze()
-                self._path = self._solve_maze()
-            finally:
-                if not self._path:
-                    self._grid = ()
-            self._path = self._solve_maze()
+                if self._perfect or self._braid_maze():
+                    self._path = self._solve_maze()
+                    return
+            raise MazeGenerationError("Maze braiding failed!")
         finally:
             if not self._path:
                 self._grid = ()
@@ -96,15 +86,6 @@ class MazeGenerator:
             )
             for row in self._grid
         )
-
-    @property
-    def path(self) -> tuple[Coord, ...]:
-        """Return the shortest path from entry to exit."""
-
-        if not self._path:
-            raise MazeGenerationError("No solution is available!")
-
-        return self._path
 
     @property
     def width(self) -> int:
@@ -141,6 +122,15 @@ class MazeGenerator:
         """Indicate whether the maze includes the 42 logo."""
 
         return self._has_logo
+
+    @property
+    def path(self) -> SolutionPath:
+        """Return the shortest path from entry to exit."""
+
+        if not self._path:
+            raise MazeGenerationError("No solution is available!")
+
+        return self._path
 
     def _validate_logo_coords(
             self,
@@ -268,36 +258,6 @@ class MazeGenerator:
         cell.remove_wall(direction)
         neighbor.remove_wall(direction.opposite)
 
-    def _creates_open_square(
-        self,
-        coordinate: Coord,
-        direction: Wall,
-    ) -> bool:
-        """Check wether removing a wall would form a 2x2 open area."""
-
-        if direction in (Wall.NORTH, Wall.SOUTH):
-            perp_dirs = (Wall.WEST, Wall.EAST)
-        else:
-            perp_dirs = (Wall.NORTH, Wall.SOUTH)
-
-        neighbor = self._get_neighbor(coordinate, direction)
-
-        for side in perp_dirs:
-            side_coord = self._get_neighbor(coordinate, side)
-            if not self._in_bounds(side_coord):
-                continue
-            cell = self._get_cell(coordinate)
-            other = self._get_cell(neighbor)
-            side_cell = self._get_cell(side_coord)
-            if (
-                not cell.has_wall(side)
-                and not other.has_wall(side)
-                and not side_cell.has_wall(direction)
-            ):
-                return True
-
-        return False
-
     def _generate_perfect(self) -> None:
         """Generate a perfect maze using randomized iterative DFS."""
 
@@ -332,39 +292,86 @@ class MazeGenerator:
                 "Not all traversable maze cells could be reached!"
             )
 
-    def _braid_maze(self) -> None:
-        """Remove dead ends to introduce loops into a perfect maze."""
+    def _would_create_open_area(
+        self,
+        coord: Coord,
+        direction: Wall,
+    ) -> bool:
+        """Check whether opening an east or south wall creates a 3x3 area."""
 
-        coords: list[Coord] = [
-            (x, y)
-            for y in range(self._height)
-            for x in range(self._width)
-            if not self._grid[y][x].is_logo
-        ]
-        self._rng.shuffle(coords)
+        x, y = coord
+        dx, dy = direction.offset
 
-        for coord in coords:
-            cell = self._get_cell(coord)
-            if not cell.is_dead_end:
+        for top in range(y - 2 + dy, y + 1):
+            for left in range(x - 2 + dx, x + 1):
+                if not (
+                    self._in_bounds((left, top))
+                    and self._in_bounds((left + 2, top + 2))
+                ):
+                    continue
+
+                walls = sum(
+                    self._grid[top + j][left + i].has_wall(Wall.EAST)
+                    for j in range(3)
+                    for i in range(2)
+                ) + sum(
+                    self._grid[top + j][left + i].has_wall(Wall.SOUTH)
+                    for j in range(2)
+                    for i in range(3)
+                )
+
+                if walls == 1:
+                    return True
+
+        return False
+
+    def _braid_maze(self) -> bool:
+        """Introduce loops and eliminate excessive dead ends."""
+
+        candidates: list[tuple[Coord, Coord, Wall]] = []
+        dead_ends = 0
+        loops = 0
+
+        for y, row in enumerate(self._grid):
+            for x, cell in enumerate(row):
+                if cell.is_logo:
+                    continue
+
+                coord = (x, y)
+                neighbors = self._get_neighbors(coord)
+
+                if cell.is_dead_end and len(neighbors) > 1:
+                    dead_ends += 1
+
+                for neighbor, direction in neighbors:
+                    if (
+                        direction in (Wall.EAST, Wall.SOUTH)
+                        and cell.has_wall(direction)
+                    ):
+                        candidates.append((coord, neighbor, direction))
+
+        self._rng.shuffle(candidates)
+
+        for coord, neighbor, direction in candidates:
+            if loops >= 2 and dead_ends <= 2:
+                break
+
+            removed = (
+                int(self._get_cell(coord).is_dead_end)
+                + int(self._get_cell(neighbor).is_dead_end)
+            )
+
+            if loops >= 2 and removed == 0:
                 continue
 
-            closed_neighbors: list[tuple[Coord, Wall]] = [
-                (neighbor, direction)
-                for neighbor, direction in self._get_neighbors(coord)
-                if cell.has_wall(direction)
-                and not self._creates_open_square(coord, direction)
-            ]
-            if not closed_neighbors:
+            if self._would_create_open_area(coord, direction):
                 continue
 
-            dead_end_neighbors = [
-                (neighbor, direction)
-                for neighbor, direction in closed_neighbors
-                if self._get_cell(neighbor).is_dead_end
-            ]
-            candidates = dead_end_neighbors or closed_neighbors
-            _, chosen_direction = self._rng.choice(candidates)
-            self._remove_wall(coord, chosen_direction)
+            self._remove_wall(coord, direction)
+            dead_ends -= removed
+            loops += 1
+
+        return loops >= 2 and dead_ends <= 2
 
     def _reconstruct_path(
         self,
